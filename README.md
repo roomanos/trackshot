@@ -61,7 +61,7 @@ You need macOS 14+ and **Xcode** (the full app, not just the Command Line
 Tools — Swift 5.9+).
 
 ```bash
-git clone https://github.com/olmeca2005/trackshot.git
+git clone https://github.com/roomanos/trackshot.git
 cd trackshot
 
 # Build, bundle and sign a local app → build/TrackShot.app, then launch it

@@ -5,7 +5,7 @@ every kind of contribution is welcome — bug reports, ideas, docs, tests and co
 
 ## Reporting bugs and asking for features
 
-Open an issue at <https://github.com/olmeca2005/trackshot/issues>. For a bug,
+Open an issue at <https://github.com/roomanos/trackshot/issues>. For a bug,
 please include:
 
 - your macOS version and Mac model (Apple Silicon or Intel),
@@ -22,7 +22,7 @@ prefer that. **Security problems:** please don't open a public issue — see
 You need macOS 14+ and the full Xcode app (not only the Command Line Tools).
 
 ```bash
-git clone https://github.com/olmeca2005/trackshot.git && cd trackshot
+git clone https://github.com/roomanos/trackshot.git && cd trackshot
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 
 swift build                         # compile
