@@ -1,0 +1,40 @@
+# Build output
+.build/
+build/
+*.dmg
+*.zip
+DerivedData/
+.swiftpm/
+
+# macOS
+.DS_Store
+
+# Editor / agent local config
+.claude/
+.idea/
+.vscode/
+*.xcuserstate
+xcuserdata/
+
+# Third-party audio — licensed for use in videos, NOT for redistribution in a
+# repository. Drop your own .mp3 files into Resources/Music/ to bundle music
+# in a local build (see Resources/README.md).
+Resources/Music/
+Resources/_Music-test-unlicensed/
+Arkafon Müzikleri/
+MUSIC_CREDITS.md
+
+# Internal planning, marketing and design-archive material (not part of the
+# open-source project)
+ROADMAP.md
+TRACKSHOT-SPEC.md
+docs/GO_TO_MARKET.md
+docs/LAUNCH_KIT.md
+docs/MAC_APP_SPEC.md
+Ekran Görüntüleri/
+Icons-Adobe-Style/
+
+# Design archive: keep only the master SVG and the 1024px PNG
+Icon/*
+!Icon/trackshot.svg
+!Icon/trackshot-1024.png
