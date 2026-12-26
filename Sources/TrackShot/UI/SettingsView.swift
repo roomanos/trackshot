@@ -8,6 +8,8 @@ struct SettingsView: View {
                 .tabItem { Label("General", systemImage: "gearshape") }
             RecordingSettings()
                 .tabItem { Label("Recording", systemImage: "record.circle") }
+            AssistantSettings()
+                .tabItem { Label("AI Assistants", systemImage: "sparkles") }
             AboutSettings()
                 .tabItem { Label("About", systemImage: "info.circle") }
         }
@@ -92,6 +94,37 @@ private struct RecordingSettings: View {
             Text("Full-screen recordings start just below the menu bar, so its icons, clock and the notch strip stay out of the video. Menus you open still show, and a menu bar set to hide automatically isn't cut. Recording an app in full screen on an external display? Turn this off to keep the app's top edge. Area and window recordings are unaffected.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct AssistantSettings: View {
+    @AppStorage(AutomationServer.enabledKey) private var enabled = false
+    @State private var copied = false
+
+    private var command: String {
+        "claude mcp add trackshot -- \"\(Bundle.main.executablePath ?? "")\" --mcp"
+    }
+
+    var body: some View {
+        Form {
+            Toggle("Let AI assistants record web demos", isOn: $enabled)
+                .onChange(of: enabled) { _, _ in AutomationServer.shared.applyPreference() }
+            Text("An assistant you connect over MCP can open web pages in a TrackShot browser window, film them with its own pointer, edit the result and export it. It can also see and change the projects in your library. It can’t record your screen, camera or microphone, and it never moves your mouse.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Sites you sign in to in that window stay signed in, so an assistant can use them too.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            LabeledContent("Connect Claude Code") {
+                Button(copied ? "Copied" : "Copy Command") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(command, forType: .string)
+                    copied = true
+                }
+            }
+            .disabled(!enabled)
         }
         .formStyle(.grouped)
     }

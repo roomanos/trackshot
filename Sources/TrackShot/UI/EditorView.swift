@@ -172,8 +172,21 @@ final class EditorModel: ObservableObject {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
     }
 
-    func load(session: RecordingSession) {
+    /// No preview, thumbnails or waveform: the automation tools use the model
+    /// for its edit state and export only. (The preview compositor's config is
+    /// process-global, so a second model building one would hijack the editor's.)
+    private(set) var isHeadless = false
+
+    /// Re-reads the project after something else changed it on disk.
+    func reload() {
+        guard let session else { return }
+        self.session = nil
+        load(session: session)
+    }
+
+    func load(session: RecordingSession, headless: Bool = false) {
         guard session.id != self.session?.id else { return }
+        isHeadless = headless
         voice.reset()   // a take in progress belongs to the recording being left
         self.session = session
         statusMessage = nil
@@ -219,7 +232,10 @@ final class EditorModel: ObservableObject {
                 settings.textSegments = edit.textSegments ?? []
                 settings.blurRegions = edit.blurRegions ?? []
                 settings.voiceovers = edit.voiceovers ?? []
-                VoiceoverController.removeOrphanTakes(in: session.folderURL, keeping: settings.voiceovers)
+                settings.avatar = edit.avatar
+                if !headless {
+                    VoiceoverController.removeOrphanTakes(in: session.folderURL, keeping: settings.voiceovers)
+                }
                 if let st = edit.sceneTransition { settings.sceneTransition = st }
                 if let bd = edit.cameraBackdrop, let b = CameraBackdrop(rawValue: bd) {
                     settings.cameraBackdrop = b
@@ -242,9 +258,10 @@ final class EditorModel: ObservableObject {
                 settings.textSegments = []
                 settings.blurRegions = []
                 settings.voiceovers = []
+                settings.avatar = nil
                 // No edit.json at all (not a damaged one): any take here is a
                 // leftover from a recording that never got saved.
-                if !FileManager.default.fileExists(atPath: session.editURL.path) {
+                if !headless, !FileManager.default.fileExists(atPath: session.editURL.path) {
                     VoiceoverController.removeOrphanTakes(in: session.folderURL, keeping: [])
                 }
                 keptRanges = [KeptRange(start: 0, end: sourceDuration)]
@@ -254,6 +271,7 @@ final class EditorModel: ObservableObject {
             selectedLayoutID = nil
             selectedBlurID = nil
             selectedVoiceID = nil
+            guard !headless else { return }
             voice.refreshTakes(settings.voiceovers)
             filmstrip = []
             generateFilmstrip()
@@ -452,7 +470,7 @@ final class EditorModel: ObservableObject {
     // MARK: - Live preview composition
 
     private func rebuildComposition(debounce: Bool = true) {
-        guard let events, let asset else { return }
+        guard !isHeadless, let events, let asset else { return }
         rebuildTask?.cancel()
         let currentSettings = settings
         let ranges = keptRanges
@@ -499,9 +517,12 @@ final class EditorModel: ObservableObject {
             var previewSettings = currentSettings
             previewSettings.resolutionCap = min(previewSettings.resolutionCap ?? 10_000, 1600)
             previewSettings.keptRanges = ranges
+            let avatar = await AvatarPerformer.make(settings: currentSettings, clips: ranges,
+                                                    folder: voiceoverFolder, recording: asset.url)
+            guard !Task.isCancelled else { return }
             let composer = FrameComposer(events: events, settings: previewSettings,
                                          ciContext: Self.playbackContext,
-                                         sourceFolder: self.session?.folderURL)
+                                         sourceFolder: voiceoverFolder, avatar: avatar)
 
             let vidComp = AVMutableVideoComposition()
             vidComp.customVideoCompositorClass = PiPVideoCompositor.self
@@ -980,6 +1001,8 @@ final class EditorModel: ObservableObject {
 
     var hasKeystrokes: Bool { !(events?.keystrokes?.isEmpty ?? true) }
     var hasCamera: Bool { session?.hasCamera ?? false }
+    /// Someone to show in the bubble: the webcam, or an avatar in its place.
+    var hasPresenter: Bool { hasCamera || settings.avatar != nil }
 
     /// True for real recordings (cursor/click capture present); false for an
     /// imported video, whose events.json has empty samples/clicks. Capture-only
@@ -1212,7 +1235,8 @@ final class EditorModel: ObservableObject {
                                       cameraBackdrop: settings.cameraBackdrop.rawValue,
                                       cameraScene: settings.cameraScene,
                                       style: style,
-                                      voiceovers: settings.voiceovers))
+                                      voiceovers: settings.voiceovers,
+                                      avatar: settings.avatar))
     }
 
     func chooseMusic() {
@@ -1283,7 +1307,7 @@ final class EditorModel: ObservableObject {
     }
 
     func export() {
-        guard let session, let events, !isExporting, !voice.isBusy else { return }
+        guard let session, events != nil, !isExporting, !voice.isBusy else { return }
         let format = exportFormat
 
         NSApp.activate(ignoringOtherApps: true)
@@ -1299,6 +1323,14 @@ final class EditorModel: ObservableObject {
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
         UserDefaults.standard.set(url.deletingLastPathComponent().path, forKey: "lastExportDir")
+        startExport(to: url)
+    }
+
+    /// Renders to `url`. Progress and the outcome arrive through
+    /// `isExporting`, `exportProgress`, `lastExportURL` and `statusMessage`.
+    func startExport(to url: URL, revealInFinder: Bool = true) {
+        guard let session, let events, !isExporting, !voice.isBusy else { return }
+        let format = exportFormat
 
         var exportSettings = settings
         exportSettings.showWatermark = false   // free app: never watermarked
@@ -1322,9 +1354,6 @@ final class EditorModel: ObservableObject {
         let exportCtx = CIContext(options: [.cacheIntermediates: false,
                                             .highQualityDownsample: false,
                                             .priorityRequestLow: true])
-        let exportComposer = FrameComposer(events: events, settings: exportSettings,
-                                           ciContext: exportCtx,
-                                           sourceFolder: session.folderURL)
         let fps = exportFPS, hevc = exportHEVC
         let ranges = keptRanges, srcDur = sourceDuration
         let sourceURL = session.videoURL
@@ -1350,6 +1379,11 @@ final class EditorModel: ObservableObject {
                     musicAsset: musicAsset, musicVolume: musicVol,
                     clickSoundAsset: clickAsset, clickTimes: clickTimes,
                     voiceovers: voiceovers, voiceoverFolder: voiceoverFolder)
+                let avatar = await AvatarPerformer.make(settings: exportSettings, clips: ranges,
+                                                        folder: voiceoverFolder, recording: sourceURL)
+                let exportComposer = FrameComposer(events: events, settings: exportSettings,
+                                                   ciContext: exportCtx,
+                                                   sourceFolder: voiceoverFolder, avatar: avatar)
                 if format == .gif {
                     let renderer = GifRenderer()
                     await MainActor.run { self?.cancelHandler = { renderer.cancel() } }
@@ -1378,7 +1412,7 @@ final class EditorModel: ObservableObject {
                     self?.isExporting = false
                     self?.statusMessage = "Export finished ✓"
                     self?.lastExportURL = url
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                    if revealInFinder { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                 }
             } catch is CancellationError {
                 try? FileManager.default.removeItem(at: url)
@@ -1463,6 +1497,9 @@ struct EditorView: View {
             // keeps it (load() returns early for it, so no preview "lands").
             if s.id != model.session?.id { stageFit.projectWillLoad() }
             model.load(session: s)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .trackShotProjectChanged)) { note in
+            if note.object as? String == model.session?.id { model.reload() }
         }
     }
 
@@ -1641,7 +1678,7 @@ struct EditorView: View {
                     zoomPanel.settingsGroup()
                     // Cursor effects need capture data; hidden for imported video.
                     if model.hasCaptureData { cursorPanel.settingsGroup() }
-                    if model.hasCamera { cameraPanel.settingsGroup() }
+                    if model.hasPresenter || !avatars.isEmpty { cameraPanel.settingsGroup() }
                     musicPanel.settingsGroup()
                     exportPanel.settingsGroup()
                 }
@@ -1863,7 +1900,7 @@ struct EditorView: View {
             VoiceoverTrackBar(model: model, voice: model.voice)
             Group {
                 zoomTimelineBar
-                if model.hasCamera { scenesTimelineBar }
+                if model.hasPresenter { scenesTimelineBar }
                 textTimelineBar
                 blurTimelineBar
             }
@@ -3097,12 +3134,28 @@ struct EditorView: View {
         .frame(width: 280)
     }
 
+    @State private var avatars = AvatarLibrary.all()
+
     @ViewBuilder
     private var cameraPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "Camera", icon: "person.crop.square.badge.video")
-            settingsToggle("Show webcam", isOn: $model.settings.cameraEnabled)
-            if model.settings.cameraEnabled {
+            if !avatars.isEmpty || model.settings.avatar != nil {
+                Picker("Presenter", selection: undoable($model.settings.avatar)) {
+                    Text(model.hasCamera ? "Webcam" : "None").tag(String?.none)
+                    ForEach(avatars) { a in Text(a.name).tag(String?.some(a.id)) }
+                    // Its pack was removed: still name it, so the picker isn't blank.
+                    if let id = model.settings.avatar, !avatars.contains(where: { $0.id == id }) {
+                        Text("\(id) (missing)").tag(String?.some(id))
+                    }
+                }
+                .help("An avatar speaks with your voiceover, or with the recording's own sound if there is none")
+            }
+            if model.hasPresenter {
+                settingsToggle(model.settings.avatar == nil ? "Show webcam" : "Show avatar",
+                               isOn: $model.settings.cameraEnabled)
+            }
+            if model.settings.cameraEnabled, model.hasPresenter {
                 Picker("Position", selection: undoable($model.settings.cameraPosition)) {
                     ForEach(PiPPosition.allCases) { p in Text(p.rawValue).tag(p) }
                 }
@@ -3117,7 +3170,10 @@ struct EditorView: View {
                 // Backdrop: on-device person segmentation (nothing uploaded) —
                 // blur the room away or sit in front of a premium scene.
                 Picker("Background", selection: undoable($model.settings.cameraBackdrop)) {
-                    ForEach(CameraBackdrop.allCases) { b in Text(b.label).tag(b) }
+                    // An avatar has no room behind it to blur.
+                    ForEach(CameraBackdrop.allCases.filter { model.settings.avatar == nil || $0 != .blur }) { b in
+                        Text(b.label).tag(b)
+                    }
                 }
                 .pickerStyle(.segmented)
                 if model.settings.cameraBackdrop == .scene {

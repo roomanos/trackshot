@@ -14,11 +14,17 @@ it, and credit you in the release notes if you'd like.
 
 ## What TrackShot does on the network
 
-TrackShot makes one kind of network request: on launch it fetches
+On its own, TrackShot makes one kind of network request: on launch it fetches
 `https://roomanos.com/api/appcast` (a small JSON file with the latest version
 number) to tell you when an update exists. There is no telemetry, no account
 system and no upload of recordings. Bug reports are plain emails that you send
 yourself from your mail client.
+
+If you turn on *Settings → AI Assistants* (off by default), an assistant you
+connect can open web pages in a TrackShot window and read the projects in your
+library. The app then listens on a Unix socket that only your user account can
+open, never on the network. Details in
+[docs/AI_ASSISTANTS.md](docs/AI_ASSISTANTS.md).
 
 ## Supported versions
 

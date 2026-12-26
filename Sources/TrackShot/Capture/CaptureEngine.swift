@@ -103,7 +103,10 @@ final class CaptureEngine: NSObject, ObservableObject, SCStreamDelegate, SCStrea
     // -------------------------------------------------------------
 
     private let outputQueue = DispatchQueue(label: "com.trackshot.capture")
-    private let mouse = MouseTracker()
+    let mouse = MouseTracker()
+    /// Host time of the finished take's first frame: maps host-clock moments
+    /// (the automation presenter's steps) onto the recording.
+    private(set) var lastZeroTime: Double = 0
     private var cameraRecorder: CameraRecorder?
 
     static func requestCameraAccess() async -> Bool { await CameraRecorder.requestAccess() }
@@ -155,7 +158,7 @@ final class CaptureEngine: NSObject, ObservableObject, SCStreamDelegate, SCStrea
     // MARK: - Recording
 
     func start(target: CaptureTarget, systemAudio: Bool, microphone: Bool,
-               keystrokes: Bool = false, camera: Bool = false) async {
+               keystrokes: Bool = false, camera: Bool = false, virtualCursor: Bool = false) async {
         // Atomic check-and-set so two concurrent start() calls can't both proceed.
         let proceed = await MainActor.run { () -> Bool in
             guard self.state == .idle else { return false }
@@ -473,7 +476,8 @@ final class CaptureEngine: NSObject, ObservableObject, SCStreamDelegate, SCStrea
             await MainActor.run {
                 self.mouse.start(contentRect: contentRect,
                                  videoSize: CGSize(width: w, height: h),
-                                 followWindow: followedWindow, captureKeys: keystrokes)
+                                 followWindow: followedWindow, captureKeys: keystrokes,
+                                 virtual: virtualCursor)
             }
             try await stream.startCapture()
             // Before the state flips: whatever reacts to `.recording` (the HUD,
@@ -549,6 +553,7 @@ final class CaptureEngine: NSObject, ObservableObject, SCStreamDelegate, SCStrea
                  self.mouse.collectCursors(zeroTime: first.seconds, duration: duration),
                  self.mouse.collectKeystrokes(zeroTime: first.seconds, duration: duration))
             }
+            lastZeroTime = first.seconds
             let samples = mouseData.samples
             let clicks = mouseData.clicks
             // Persist unique cursor images as PNGs alongside the recording.

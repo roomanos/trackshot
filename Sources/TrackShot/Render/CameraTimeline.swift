@@ -260,6 +260,7 @@ struct EditDocument: Codable {
     /// Voiceover takes and muted stretches (0.9.2) — optional so older edits
     /// still decode.
     var voiceovers: [VoiceoverSegment]? = nil
+    var avatar: String? = nil
 }
 
 /// The project's visual look — background, framing, cursor and camera styling.

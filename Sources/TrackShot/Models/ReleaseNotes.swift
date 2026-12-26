@@ -12,6 +12,12 @@ struct ReleaseNote: Identifiable {
 /// version in Support/Info.plist) for every release.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "0.11.0", date: "26 December 2026", highlights: [
+            "Let an AI assistant film your website: connect Claude or another MCP client and ask for a demo. It opens the page, rehearses, records with its own animated pointer, then adds zooms and captions and exports. The result is a normal project you can edit. Off by default — turn it on in Settings → AI Assistants.",
+            "Talking avatars: put an illustrated presenter in the webcam's place. Its mouth follows your voiceover in any language, worked out on your Mac. TrackShot comes without avatars; the guide on GitHub shows how to add your own, then pick it under Camera → Presenter.",
+            "Assistants can add narration too: they bring in the audio from a voice service you connect, even out its level and time the video to it.",
+            "Your mouse stays yours while an assistant records: the pointer in the video is virtual, and a red frame with a Stop button shows that a take is running.",
+        ]),
         ReleaseNote(version: "0.10.0", date: "8 December 2026", highlights: [
             "TrackShot is now completely free and open source. No trial, no license key, no watermark, no limits — record, edit and export as much as you like.",
             "The source code is on GitHub under the MIT license: read it, fork it, and send improvements. Settings → About has the link.",

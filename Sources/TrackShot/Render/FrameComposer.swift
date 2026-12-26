@@ -102,6 +102,8 @@ struct ComposeSettings: Equatable {
     /// the premium gradient scenes. Nothing is uploaded anywhere.
     var cameraBackdrop: CameraBackdrop = .none
     var cameraScene: String = "midnight"    // GradientPreset id for .scene
+    /// A talking avatar (`AvatarPack.id`) in the webcam's place.
+    var avatar: String? = nil
     /// Timeline scenes: pin Camera-only / Camera+Screen / Screen-only for a
     /// range; FrameComposer animates the transitions between them.
     var layoutSegments: [LayoutSegment] = []
@@ -180,9 +182,11 @@ final class FrameComposer {
     private let sortedClicks: [ClickEvent]
 
     let ciContext: CIContext
+    private let avatar: AvatarPerformer?
 
     init(events: EventsFile, settings: ComposeSettings, ciContext: CIContext? = nil,
-         sourceFolder: URL? = nil) {
+         sourceFolder: URL? = nil, avatar: AvatarPerformer? = nil) {
+        self.avatar = avatar
         self.events = events
         self.settings = settings
         // Use exactly the segments given. The editor seeds initial (auto/circle)
@@ -486,8 +490,13 @@ final class FrameComposer {
         if layout.screenAlpha > 0.4 { result = drawKeystrokes(over: result, at: t) }
 
         // Webcam: PiP by default, growing to fill the window for camera-only scenes.
-        if settings.cameraEnabled, let camera, layout.cameraAlpha > 0.01 {
-            result = drawCameraLayer(processCamera(camera, at: t), over: result, state: layout)
+        if settings.cameraEnabled, layout.cameraAlpha > 0.01 {
+            if let avatar {
+                let scene = settings.cameraBackdrop == .scene ? sceneImage(for: avatar.extent) : nil
+                result = drawCameraLayer(avatar.image(at: t, over: scene), over: result, state: layout)
+            } else if let camera {
+                result = drawCameraLayer(processCamera(camera, at: t), over: result, state: layout)
+            }
         }
 
         // On-video text (captions / lower thirds / titles) — above everything

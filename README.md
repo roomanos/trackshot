@@ -42,9 +42,12 @@ account, no upload, no subscription, no watermark.
   (16:9, 9:16, 1:1, 4:3), shaped webcam bubble with a gradient rim.
 - **Import** any video and give it the same treatment.
 - **Export** — MP4 (H.264 / HEVC) up to 60 fps, or GIF, with one-tap presets.
+- **AI assistants (MCP)** — let Claude or another assistant film a website for
+  you: it browses with its own pointer, records, edits and exports. Off by
+  default; see [docs/AI_ASSISTANTS.md](docs/AI_ASSISTANTS.md).
 - **Private by design** — everything stays on your Mac. No accounts, no
-  analytics. The only network request TrackShot makes is a version check
-  against `roomanos.com`.
+  analytics. On its own, TrackShot's only network request is a version check
+  against `roomanos.com`; an assistant you connect can open web pages too.
 
 See [docs/FEATURES.md](docs/FEATURES.md) for the long version and
 [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for a walkthrough.

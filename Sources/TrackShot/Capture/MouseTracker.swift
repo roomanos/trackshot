@@ -34,9 +34,24 @@ final class MouseTracker {
     /// letterboxes it inside the frame.
     private var pixelSize: CGSize = .zero
 
+    /// Set for a take driven by the automation presenter: positions come from
+    /// it instead of the user's mouse, which stays free (and unrecorded).
+    private(set) var isVirtual = false
+    private var virtualPosition = CGPoint(x: 0.5, y: 0.5)
+    private var virtualCursor = NSCursor.arrow
+
+    /// Where the presenter's pointer is, as a share of the frame (top-left origin).
+    func setVirtual(position: CGPoint) { virtualPosition = position }
+    func setVirtual(cursor: NSCursor) { virtualCursor = cursor }
+    func virtualClick(at p: CGPoint) {
+        guard isVirtual, timer != nil else { return }
+        rawClicks.append((CACurrentMediaTime(), p.x * pixelSize.width, p.y * pixelSize.height))
+    }
+
     func start(contentRect: CGRect, videoSize: CGSize,
-               followWindow: CGWindowID? = nil, captureKeys: Bool = false) {
+               followWindow: CGWindowID? = nil, captureKeys: Bool = false, virtual: Bool = false) {
         stop()
+        isVirtual = virtual
         self.contentRect = contentRect
         self.followWindow = followWindow
         self.pixelSize = videoSize
@@ -55,7 +70,10 @@ final class MouseTracker {
             guard let self else { return }
             // Clamp to the recorded display so the synthetic cursor parks at the
             // edge when the mouse is on another screen (like a real capture).
-            let p = self.convert(NSEvent.mouseLocation, clamped: true)
+            let p = self.isVirtual
+                ? CGPoint(x: self.virtualPosition.x * self.pixelSize.width,
+                          y: self.virtualPosition.y * self.pixelSize.height)
+                : self.convert(NSEvent.mouseLocation, clamped: true)
             self.rawSamples.append((CACurrentMediaTime(), p.x, p.y))
             // Sample the on-screen cursor shape at ~30 Hz.
             self.tickCounter += 1
@@ -66,6 +84,7 @@ final class MouseTracker {
         }
         timer.resume()
         self.timer = timer
+        guard !virtual else { return }   // the user's own clicks are not part of this take
 
         // Global monitor only: it does not see clicks on our own UI
         // (menu popover / Stop button), which is exactly what we want —
@@ -136,7 +155,7 @@ final class MouseTracker {
 
     /// Records the current system cursor, deduped by image signature.
     private func sampleCursorShape() {
-        let cursor = NSCursor.currentSystem ?? NSCursor.arrow
+        let cursor = isVirtual ? virtualCursor : (NSCursor.currentSystem ?? NSCursor.arrow)
         guard let tiff = cursor.image.tiffRepresentation else { return }
         let sig = tiff.hashValue
         let index: Int

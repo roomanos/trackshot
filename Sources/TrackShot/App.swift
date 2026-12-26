@@ -12,6 +12,15 @@ func applyAppTheme(_ raw: String) {
 }
 
 @main
+enum Entry {
+    static func main() {
+        // `TrackShot --mcp` is what an AI assistant launches: a small bridge to
+        // the running app, with no UI and no permissions of its own.
+        if CommandLine.arguments.contains("--mcp") { MCPBridge.run() }
+        TrackShotApp.main()
+    }
+}
+
 struct TrackShotApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var appState = AppState.shared
@@ -141,13 +150,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "countdownSeconds": 3,
             "didOnboard": false,
             "launchAtLogin": false,
-            "appTheme": "system"
+            "appTheme": "system",
+            AutomationServer.enabledKey: false
         ])
 
         // Regular app: show a Dock icon while running (plus the menu-bar item).
         NSApp.setActivationPolicy(.regular)
         applyAppTheme(UserDefaults.standard.string(forKey: "appTheme") ?? "system")
         AppState.shared.installHotKey()
+        AutomationServer.shared.applyPreference()
 
         Diagnostics.log("launched TrackShot \(BugReporter.appVersion) (\(BugReporter.appBuild)) on macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
         // If TrackShot crashed last session, offer to send the report.

@@ -76,6 +76,8 @@ A Roomanos product · macOS 14+ · Apple Silicon & Intel (universal)
   radius, drop shadow, optional macOS-style window frame.
 - **Style presets** — Clean / Vibrant / Focus / Social: one click restyles
   background, padding, zoom and cursor together.
+- **Talking avatars** — put your own illustrated presenter in the webcam's place;
+  its mouth follows the voiceover ([how to add one](AI_ASSISTANTS.md#avatars)).
 - **Webcam PiP** — position, size, circular mask, shadow.
 - **Background music** — add your own MP3/WAV/M4A/AIFF, with volume control
   and automatic looping. (Builds can also bundle a track library; see
@@ -98,6 +100,13 @@ A Roomanos product · macOS 14+ · Apple Silicon & Intel (universal)
 - **Favorites** — heart the keepers, filter to favorites only.
 - **Quick actions** — rename, reveal in Finder, move to Trash; date-based or
   custom names.
+
+## AI assistants
+
+- **Demos on request** — connect Claude or another MCP client and ask for a
+  video of a website. It rehearses, records with its own animated pointer, adds
+  zooms and captions, and exports. The result is a normal, editable project.
+  See [AI_ASSISTANTS.md](AI_ASSISTANTS.md).
 
 ## Privacy & platform
 
